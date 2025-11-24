@@ -1,10 +1,11 @@
-import express from "express";
-import cors from "cors";
+import express from "express"; // Framework para criar a API
+import cors from "cors"; // Permite requisições do front-end
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.use(cors()); // Habilita CORS
+app.use(express.json()); // Permite receber JSON no body
 
+// Busca o QID do jogador na Wikidata
 async function buscarQID(nome) {
   const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(
     nome
@@ -12,26 +13,28 @@ async function buscarQID(nome) {
   const resp = await fetch(url);
   const j = await resp.json();
   if (!j.search || j.search.length === 0) return null;
-  return j.search[0].id;
+  return j.search[0].id; // Retorna o ID da primeira correspondência
 }
 
+// Busca os dados completos do jogador pelo QID
 async function buscarDadosWikidata(qid) {
   const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&languages=pt|en&props=labels|aliases|claims&format=json`;
   const resp = await fetch(url);
   const j = await resp.json();
-  return j.entities[qid];
+  return j.entities[qid]; // Retorna o objeto da entidade
 }
 
+// Rota GET /buscar?nome=nomeDoJogador
 app.get("/buscar", async (req, res) => {
   const nome = req.query.nome;
   if (!nome) return res.status(400).json({ erro: "Envie ?nome=" });
 
   try {
-    const qid = await buscarQID(nome);
+    const qid = await buscarQID(nome); // Busca QID
     if (!qid)
       return res.status(404).json({ erro: "Celebridade não encontrada" });
 
-    const entidade = await buscarDadosWikidata(qid);
+    const entidade = await buscarDadosWikidata(qid); // Busca dados
 
     // Nome artístico
     const nomeArtistico =
@@ -40,17 +43,11 @@ app.get("/buscar", async (req, res) => {
     // Nome completo
     let nomeCompleto = null;
     if (entidade.claims?.P1477?.[0]?.mainsnak?.datavalue?.value?.text) {
-      nomeCompleto = entidade.claims.P1477[0].mainsnak.datavalue.value.text; 
-      console.log("LOG: Nome Completo de P1477:", nomeCompleto);
+      nomeCompleto = entidade.claims.P1477[0].mainsnak.datavalue.value.text;
+    } else if (entidade.aliases?.pt?.length > 0) {
+      nomeCompleto = entidade.aliases.pt[0].value;
     } else {
-      const aliases = entidade.aliases?.pt;
-      if (aliases && aliases.length > 0) {
-        nomeCompleto = aliases[0].value;
-        console.log("LOG: Nome Completo de aliases:", nomeCompleto);
-      } else {
-        nomeCompleto = entidade.labels?.pt?.value || entidade.labels?.en?.value;
-        console.log("LOG: Nome Completo de label:", nomeCompleto);
-      }
+      nomeCompleto = entidade.labels?.pt?.value || entidade.labels?.en?.value;
     }
 
     // Sexo
@@ -66,17 +63,16 @@ app.get("/buscar", async (req, res) => {
       sexo = sexo.charAt(0).toUpperCase() + sexo.slice(1).toLowerCase();
     }
 
-    // Nascimento 
+    // Data de nascimento
     const nascimentoVal =
       entidade.claims?.P569?.[0]?.mainsnak?.datavalue?.value?.time;
     let dataNascimento = null;
     if (nascimentoVal) {
       const m = nascimentoVal.match(/(\d{4}-\d{2}-\d{2})/);
       dataNascimento = m ? m[1] : nascimentoVal;
-      console.log("LOG: Data Nascimento formatada:", dataNascimento);
     }
 
-    // Categoria
+    // Categoria / Ocupações
     const ocupacoes = entidade.claims?.P106
       ? entidade.claims.P106.map((o) => o.mainsnak.datavalue.value.id)
       : [];
@@ -94,6 +90,7 @@ app.get("/buscar", async (req, res) => {
       });
     }
 
+    // Monta objeto final
     const celebridade = {
       id: qid,
       Nome_artistico: nomeArtistico,
@@ -103,16 +100,13 @@ app.get("/buscar", async (req, res) => {
       Categoria: categorias.join(", ") || null,
     };
 
-    console.log(
-      "LOG: Objeto final enviado:",
-      JSON.stringify(celebridade, null, 2)
-    );
-    res.json([celebridade]);
+    res.json([celebridade]); // Retorna JSON para o front-end
   } catch (err) {
     console.error("Erro no servidor:", err);
     res.status(500).json({ erro: "Erro interno do servidor" });
   }
 });
 
+// Inicializa o servidor na porta 3000
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`API rodando em http://localhost:${port}`));
