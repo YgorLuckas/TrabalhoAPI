@@ -52,16 +52,9 @@
 
   <h2>Cadastro de Jogadores</h2>
 
-  <!--  Buscando jogador -->
-  <label>Buscar Jogador</label>
-  <input type="text" id="buscaJogador" placeholder="Digite o nome do jogador...">
-  <button onclick="buscarJogador()">Buscar Dados</button>
-
-  <hr>
-
-  <!-- FORMULÁRIO DE CADASTRO -->
+  <!-- formulario -->
   <label>ID</label>
-  <input type="number" id="idJogador" disabled> 
+  <input type="number" id="idJogador" disabled>
 
   <label>Nome</label>
   <input type="text" id="nomeJogador">
@@ -76,153 +69,114 @@
   <label>Data de Nascimento</label>
   <input type="date" id="dataJogador">
 
-  <button onclick="adicionarOuAtualizarJogador()">Salvar Jogador</button>
+  <button onclick="salvarJogador()">Salvar Jogador</button>
 
   <h2>Lista de Jogadores</h2>
   <div id="lista"></div>
 
   <script>
-    // array pra armazenar os jogadores cadastrados
-    let jogadores = [];
-
-    // usado pra somar o id sequencial
-    let proximoId = 1;
-
-    // guardar id do jogador editando
-    let editandoId = null;
+    const API = "http://localhost:3000/jogadores";
+    let editando = null;
 
     
-    // busca o jogador real
+    // carregar jogadores
     
-    async function buscarJogador() {
-      const nome = document.getElementById("buscaJogador").value.trim();
+    async function carregarJogadores() {
+      const resp = await fetch(API);
+      const jogadores = await resp.json();
 
-      if (!nome) {
-        alert("Digite um nome!");
-        return;
-      }
-
-      try {
-        // Chaama o index.js(api locak)
-        const resp = await fetch(`http://localhost:3000/buscar?nome=${encodeURIComponent(nome)}`);
-        const j = await resp.json();
-
-        // Verificacao de erro
-        if (j.erro) {
-          alert(j.erro);
-          return;
-        }
-
-        
-        const jogadorAPI = j[0];
-
-        // preenchimento do formulario
-        document.getElementById("nomeJogador").value = jogadorAPI.Nome_artistico || jogadorAPI.Nome_completo;
-        document.getElementById("sexoJogador").value = jogadorAPI.Sexo || "Outro";
-        document.getElementById("dataJogador").value = jogadorAPI.Data_nascimento || "";
-        document.getElementById("idJogador").value = editandoId || proximoId;
-
-        alert(`Jogador encontrado: ${jogadorAPI.Nome_artistico || jogadorAPI.Nome_completo}`);
-      } catch (e) {
-        console.error(e);
-        alert("Erro ao buscar jogador");
-      }
-    }
-
-    
-    // adiciona ou atualiza jogador
-    
-    function adicionarOuAtualizarJogador() {
-      const nome = document.getElementById("nomeJogador").value.trim();
-      const sexo = document.getElementById("sexoJogador").value;
-      const data = document.getElementById("dataJogador").value;
-
-      // validacao
-      if (!nome || !data) {
-        alert("Preencha todos os campos!");
-        return;
-      }
-
-      if (editandoId) {
-        //  edita o jogador e não muda o id
-        const idx = jogadores.findIndex(j => j.id === editandoId);
-        jogadores[idx] = { id: editandoId, nome, sexo, data };
-        editandoId = null;
-      } else {
-        // se for diferente acrescenta um id
-        jogadores.push({ id: proximoId++, nome, sexo, data });
-      }
-
-      limparFormulario();
-      mostrarJogadores();
-    }
-
-    
-  
-   
-    function editarJogador(id) {
-      const jogador = jogadores.find(j => j.id === id);
-
-      // preenche o formulario com dados do jogador
-      document.getElementById("nomeJogador").value = jogador.nome;
-      document.getElementById("sexoJogador").value = jogador.sexo;
-      document.getElementById("dataJogador").value = jogador.data;
-      document.getElementById("idJogador").value = id;
-
-      
-      editandoId = id;
-    }
-
-    
-    // apagar jogadores
-    
-    function deletarJogador(id) {
-      if (!confirm("Deseja realmente excluir este jogador?")) return;
-
-      // remove o jogador
-      jogadores = jogadores.filter(j => j.id !== id);
-
-      mostrarJogadores();
-
-      // aoaga o formulario na hora de editar
-      if (editandoId === id) limparFormulario();
-    }
-
-    
-    //  funcao pra mostrar os jogadores
-    
-    function mostrarJogadores() {
       const lista = document.getElementById("lista");
       lista.innerHTML = "";
 
-      jogadores.forEach(jogador => {
+      jogadores.forEach(j => {
         const card = document.createElement("div");
         card.className = "card";
-
-        // parte de editar e apagar os jogador
         card.innerHTML = `
-          <strong>ID:</strong> ${jogador.id}<br>
-          <strong>Nome:</strong> ${jogador.nome}<br>
-          <strong>Sexo:</strong> ${jogador.sexo}<br>
-          <strong>Data de nascimento:</strong> ${jogador.data}<br>
-          <button onclick="editarJogador(${jogador.id})">Editar</button>
-          <button onclick="deletarJogador(${jogador.id})">Deletar</button>
+          <strong>ID:</strong> ${j.id}<br>
+          <strong>Nome:</strong> ${j.nome}<br>
+          <strong>Sexo:</strong> ${j.sexo}<br>
+          <strong>Data:</strong> ${j.data}<br>
+          <button onclick="editarJogador(${j.id})">Editar</button>
+          <button onclick="deletarJogador(${j.id})">Deletar</button>
         `;
         lista.appendChild(card);
       });
     }
 
     
-    // limpar o formulario
+    
+    
+    async function salvarJogador() {
+      const nome = document.getElementById("nomeJogador").value.trim();
+      const sexo = document.getElementById("sexoJogador").value;
+      const data = document.getElementById("dataJogador").value;
+
+      if (!nome || !data) {
+        alert("Preencha todos os campos!");
+        return;
+      }
+
+      const jogador = { nome, sexo, data };
+
+      if (editando === null) {
+        
+        await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(jogador)
+        });
+      } else {
+        
+        await fetch(`${API}/${editando}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(jogador)
+        });
+        editando = null;
+      }
+
+      limparFormulario();
+      carregarJogadores();
+    }
+
+    
+    // editar o jogador
+    
+    async function editarJogador(id) {
+      const resp = await fetch(`${API}/${id}`);
+      const j = await resp.json();
+
+      document.getElementById("idJogador").value = j.id;
+      document.getElementById("nomeJogador").value = j.nome;
+      document.getElementById("sexoJogador").value = j.sexo;
+      document.getElementById("dataJogador").value = j.data;
+
+      editando = id;
+    }
+
+    
+    // deleta o jogador
+    
+    async function deletarJogador(id) {
+      if (!confirm("Deseja realmente excluir?")) return;
+
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      carregarJogadores();
+    }
+
+  
+    // limpa o formulario
    
     function limparFormulario() {
+      document.getElementById("idJogador").value = "";
       document.getElementById("nomeJogador").value = "";
       document.getElementById("sexoJogador").value = "Masculino";
       document.getElementById("dataJogador").value = "";
-      document.getElementById("buscaJogador").value = "";
-      document.getElementById("idJogador").value = proximoId;
-      editandoId = null;
+      editando = null;
     }
+
+    // CARREGAR NA ABERTURA
+    carregarJogadores();
   </script>
 
 </body>
