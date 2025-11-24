@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "nome": "Neymar",
+    "sexo": "Masculino",
+    "data": "1992-02-05",
+    "id": 1
+  },
+  {
+    "nome": "Gabriel Barbosa",
+    "sexo": "Masculino",
+    "data": "1996-08-30",
+    "id": 2
+  }
+]
